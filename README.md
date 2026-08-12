@@ -157,8 +157,7 @@ Inspiration from:
 assets are used here; lwk_hud is written from scratch with its own look.
 
 The weapon glyphs in `nui/index.html` are from
-[game-icons.net](https://game-icons.net), **CC BY 3.0** — attribution is
-required if you publish this, so keep this section:
+[game-icons.net](https://game-icons.net), **CC BY 3.0**
 
 > Glock, AK-47, Lee-Enfield and bowie knife by **Skoll**; Uzi, sawn-off shotgun
 > and Panzerfaust by **Delapouite**; grenade by **Lorc** —
@@ -176,7 +175,3 @@ maths) follows `cx-hud`, which is **GPL-3 licensed**. The three assets in
 ## License
 
 **GPL-3.0.** See [LICENSE](LICENSE) for the full text.
-
-That isn't a free choice: the postal map and the `stream/` minimap assets above
-are GPL-3, so anything shipping them has to be GPL-3 too. Replace both with your
-own build and you're free to relicense.

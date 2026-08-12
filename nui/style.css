@@ -1,0 +1,1068 @@
+:root {
+    /* One design pixel, measured against a 1080p reference. Every fixed size
+       below is written as calc(N * var(--u)) so the HUD keeps its proportions
+       at 1440p and 4K instead of shrinking into the corner. */
+    --u: calc(100vh / 1080);
+
+    --ink: #ffffff;
+    --dim: rgba(255, 255, 255, 0.38);
+    --faint: rgba(255, 255, 255, 0.16);
+    --panel: rgba(0, 0, 0, 0.72);
+    --edge: rgba(255, 255, 255, 0.22);
+    --glow: 0 0 calc(8 * var(--u)) rgba(255, 255, 255, 0.55);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    font-weight: 700;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+}
+
+/* Switched off in /hud. Its own class, and forced, because the live data keeps
+   putting `hidden` on and off these same elements -- the two must not fight. */
+.off {
+    display: none !important;
+}
+
+/* ============ vehicle hud ============ */
+
+.hud {
+    position: absolute;
+    left: 43.75%;
+    top: 73%;
+    width: calc(240 * var(--u));
+    transform-origin: top left;
+    transform: scale(1);
+    transition: opacity 180ms ease;
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.85));
+}
+
+.hud.hidden {
+    opacity: 0 !important;
+    pointer-events: none;
+}
+
+.hud.draggable {
+    cursor: move;
+    outline: 1px dashed var(--edge);
+    outline-offset: calc(6 * var(--u));
+}
+
+.dial {
+    position: relative;
+    width: calc(240 * var(--u));
+    height: calc(240 * var(--u));
+}
+
+.gauge {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+}
+
+.arc {
+    fill: none;
+    stroke-linecap: butt;
+    stroke-width: 7;
+}
+
+.arc.track {
+    stroke: var(--faint);
+}
+
+.arc.redline {
+    stroke: var(--dim);
+}
+
+.arc.value {
+    stroke: var(--ink);
+    transition: stroke-dashoffset 90ms linear;
+}
+
+.arc.mini {
+    stroke-width: 4;
+}
+
+.gauge.redline .arc.value#rpm-fill {
+    animation: flash 0.16s steps(1, end) infinite;
+}
+
+@keyframes flash {
+    0%, 49%   { opacity: 1; }
+    50%, 100% { opacity: 0.3; }
+}
+
+.arc.value.low {
+    animation: fade 0.9s steps(1, end) infinite;
+}
+
+@keyframes fade {
+    0%, 49%   { opacity: 1; }
+    50%, 100% { opacity: 0.15; }
+}
+
+#ticks line {
+    stroke: var(--faint);
+    stroke-width: 1.5;
+}
+
+#ticks line.major {
+    stroke: var(--dim);
+    stroke-width: 2;
+}
+
+.mini-label {
+    fill: var(--dim);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-anchor: middle;
+    dominant-baseline: middle;
+}
+
+.center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(2 * var(--u));
+}
+
+.speed {
+    font-size: calc(58 * var(--u));
+    font-weight: 700;
+    line-height: 0.85;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.unit {
+    font-size: calc(10 * var(--u));
+    letter-spacing: 0.24em;
+    color: var(--dim);
+}
+
+.gear-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(9 * var(--u));
+    margin-top: calc(10 * var(--u));
+}
+
+.arrow {
+    font-size: calc(13 * var(--u));
+    line-height: 1;
+    color: var(--faint);
+    transition: color 60ms linear, text-shadow 60ms linear;
+}
+
+.arrow.on {
+    color: var(--ink);
+    text-shadow: var(--glow);
+}
+
+.gear {
+    font-size: calc(16 * var(--u));
+    line-height: 1;
+    padding: calc(3 * var(--u)) calc(9 * var(--u));
+    border: 1px solid var(--faint);
+    border-radius: 999px;
+    min-width: calc(30 * var(--u));
+    text-align: center;
+}
+
+/* ---- aircraft ---- */
+
+/* The horizon is the one filled shape in the whole HUD. It has to be, or a
+   line on its own gives you no sense of which side is sky. */
+.horizon { display: none; }
+.hud.air .horizon { display: block; }
+
+.horizon-face { fill: rgba(0, 0, 0, 0.62); }
+.horizon-ground { fill: rgba(255, 255, 255, 0.2); }
+
+.horizon-line {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.75);
+    stroke-width: 2;
+}
+
+.horizon-ladder {
+    fill: none;
+    stroke: var(--dim);
+    stroke-width: 1.5;
+}
+
+.horizon-bezel {
+    fill: none;
+    stroke: var(--faint);
+    stroke-width: 1.5;
+}
+
+/* Smaller than the road speed so more of the horizon shows around it, and
+   shadowed because it's the one number that sits on top of moving artwork. */
+.hud.air .speed {
+    font-size: calc(46 * var(--u));
+    text-shadow: 0 calc(1 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.9);
+}
+
+.hud.air .unit { text-shadow: 0 0 calc(5 * var(--u)) rgba(0, 0, 0, 0.9); }
+
+.alt-row { display: none; }
+
+.hud.air .gear-row { display: none; }
+
+.hud.air .alt-row {
+    display: flex;
+    align-items: baseline;
+    gap: calc(5 * var(--u));
+    margin-top: calc(10 * var(--u));
+    padding: calc(3 * var(--u)) calc(9 * var(--u));
+    border: 1px solid var(--faint);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.alt-key {
+    font-size: calc(9 * var(--u));
+    letter-spacing: 0.16em;
+    color: var(--dim);
+}
+
+.alt {
+    font-size: calc(16 * var(--u));
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(12 * var(--u));
+    margin-top: calc(4 * var(--u));
+}
+
+/* Tell-tales, drawn rather than spelled out. currentColor carries the lit
+   state down into the SVG, and the glow moves to a drop-shadow because
+   text-shadow does nothing to a stroked path. */
+.icon {
+    display: block;
+    width: calc(20 * var(--u));
+    height: calc(20 * var(--u));
+    color: var(--faint);
+    transition: color 120ms linear, filter 120ms linear;
+}
+
+.icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon .lamp {
+    fill: currentColor;
+    stroke: none;
+}
+
+/* High beam shows the flat rays, low beam the dipped pair. */
+#lights .rays.high { display: none; }
+#lights.beam .rays.high { display: block; }
+#lights.beam .rays.low { display: none; }
+
+/* Door panels are hidden until their bit says otherwise, so a shut car is
+   just the body outline. */
+#doors .door { display: none; }
+#doors.open-fl   .d-fl   { display: block; }
+#doors.open-fr   .d-fr   { display: block; }
+#doors.open-rl   .d-rl   { display: block; }
+#doors.open-rr   .d-rr   { display: block; }
+#doors.open-hood .d-hood { display: block; }
+#doors.open-boot .d-boot { display: block; }
+
+/* Watercraft. A boat has no doors to leave ajar and no handbrake, and the game
+   reports a gear for one that nobody at the helm cares about -- so the dial
+   drops all three and shows the anchor in their place. The belt is hidden by
+   Lua instead (beltEnabled), because the JS writes that one inline. */
+#anchor { display: none; }
+.hud.boat #anchor { display: block; }
+.hud.boat #doors,
+.hud.boat #brake { display: none; }
+.hud.boat .gear-row { display: none; }
+
+/* Aircraft keep the same idea: no doors to leave ajar, no handbrake, and the
+   landing-gear lamp only on something that has gear to raise (Lua decides that
+   by class and writes the display inline, the way it does for the belt). */
+#landing-gear { display: none; }
+.hud.air #landing-gear { display: block; }
+.hud.air #doors,
+.hud.air #brake { display: none; }
+
+.icon.on {
+    color: var(--ink);
+    filter: drop-shadow(0 0 calc(4 * var(--u)) rgba(255, 255, 255, 0.65));
+}
+
+.icon.warn {
+    animation: warn 0.9s steps(1, end) infinite;
+}
+
+@keyframes warn {
+    0%, 49%   { color: var(--ink); }
+    50%, 100% { color: var(--faint); }
+}
+
+/* ============ player hud ============ */
+
+/* The map rect arrives from Lua in real NUI pixels -- it is measured from the
+   game's own minimap components, so these four are never scaled by --u.
+   The drop-shadow filter makes this element the containing block for its
+   absolutely positioned children, so it has to span the whole screen. */
+#player-hud {
+    --map-left: 20px;
+    --map-top: 780px;
+    --map-width: 340px;
+    --map-height: 195px;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.85));
+}
+
+.map-frame {
+    position: absolute;
+    left: var(--map-left);
+    top: var(--map-top);
+    width: var(--map-width);
+    height: var(--map-height);
+    border: calc(5 * var(--u)) solid #000;
+    outline: 1px solid var(--edge);
+    outline-offset: calc(-6 * var(--u));
+    pointer-events: none;
+}
+
+/* Pinned to the map's bottom-right corner off the same four variables the frame
+   uses, so it follows the minimap wherever the NUDGE sliders put it. Sized in
+   design pixels rather than a share of the map, so it stays legible on a
+   minimap that the game has already shrunk to fit a wide aspect ratio. */
+.limit {
+    position: absolute;
+    left: calc(var(--map-left) + var(--map-width) - 8 * var(--u));
+    top: calc(var(--map-top) + var(--map-height) - 8 * var(--u));
+    transform: translate(-100%, -100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(1 * var(--u));
+    width: calc(34 * var(--u));
+    padding: calc(3 * var(--u)) 0 calc(4 * var(--u));
+    background: var(--ink);
+    color: #000;
+    border: calc(2 * var(--u)) solid #000;
+    border-radius: calc(3 * var(--u));
+    transition: opacity 160ms ease;
+    pointer-events: none;
+}
+
+.limit.hidden { opacity: 0; }
+
+.limit-key {
+    font-size: calc(7 * var(--u));
+    letter-spacing: 0.12em;
+    line-height: 1;
+}
+
+.limit-val {
+    font-size: calc(17 * var(--u));
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    margin-top: calc(2 * var(--u));
+}
+
+/* Over the limit the sign inverts, which is far harder to miss in peripheral
+   vision than a colour change would be -- and there are no colours to change.
+   Off unless FLASH WHEN OVER is switched on in /hud. */
+.limit.over {
+    animation: limit-over 0.7s steps(1, end) infinite;
+}
+
+@keyframes limit-over {
+    0%, 49% { background: var(--ink); color: #000; }
+    50%, 100% { background: #000; color: var(--ink); }
+}
+
+/* While /hud is open the frame is what you're aiming at, so make it obvious. */
+.map-frame.adjust {
+    outline: 1px dashed var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.location {
+    position: absolute;
+    left: var(--map-left);
+    top: calc(var(--map-top) - 44 * var(--u));
+    width: var(--map-width);
+    height: calc(38 * var(--u));
+    display: flex;
+    align-items: stretch;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+}
+
+.compass {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: calc(46 * var(--u));
+    border-right: 1px solid var(--faint);
+    flex: none;
+}
+
+.compass .dir {
+    font-size: calc(16 * var(--u));
+    line-height: 1;
+}
+
+.compass .deg {
+    font-size: calc(8 * var(--u));
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    margin-top: calc(1 * var(--u));
+}
+
+.place {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 calc(9 * var(--u));
+}
+
+.street {
+    font-size: calc(13 * var(--u));
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.zone {
+    font-size: calc(8 * var(--u));
+    letter-spacing: 0.16em;
+    color: var(--dim);
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.clock {
+    display: flex;
+    align-items: center;
+    padding: 0 calc(11 * var(--u));
+    font-size: calc(16 * var(--u));
+    font-variant-numeric: tabular-nums;
+    border-left: 1px solid var(--faint);
+    flex: none;
+}
+
+/* Interaction prompt, top right above the toast stack -- deliberately not
+   inside #hud, which is draggable and scaled by the player. */
+.prompt {
+    position: fixed;
+    top: calc(24 * var(--u));
+    right: calc(24 * var(--u));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: calc(9 * var(--u));
+    padding: calc(8 * var(--u)) calc(14 * var(--u));
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    font-size: calc(13 * var(--u));
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.prompt.hidden { display: none; }
+
+.prompt-key {
+    padding: calc(2 * var(--u)) calc(8 * var(--u));
+    border: 1px solid var(--ink);
+    border-radius: calc(3 * var(--u));
+    font-size: calc(11 * var(--u));
+    letter-spacing: 0.08em;
+    text-shadow: var(--glow);
+}
+
+/* No key on this step -- the label carries it, so the pill collapses away. */
+.prompt-key:empty { display: none; }
+
+.prompt-bar {
+    width: calc(90 * var(--u));
+    height: calc(4 * var(--u));
+    background: var(--faint);
+    overflow: hidden;
+}
+
+.prompt-bar.hidden { display: none; }
+
+.prompt-bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--ink);
+    box-shadow: var(--glow);
+    transition: width 100ms linear;
+}
+
+/* Server state, centred on the map's vertical axis and standing clear of the
+   frame as its own block rather than hanging off the border. */
+.status-panel {
+    position: absolute;
+    left: calc(var(--map-left) + var(--map-width) + 10 * var(--u));
+    top: calc(var(--map-top) + var(--map-height) / 2);
+    transform: translateY(-50%);
+    width: calc(186 * var(--u));
+    display: flex;
+    flex-direction: column;
+    gap: calc(5 * var(--u));
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(10 * var(--u));
+    padding: calc(6 * var(--u)) calc(11 * var(--u));
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    font-size: calc(11 * var(--u));
+}
+
+.status-key {
+    color: var(--dim);
+    letter-spacing: 0.06em;
+    flex: none;
+}
+
+.status-val {
+    color: var(--dim);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Anything live reads white with a glow; idle stays dim, so the panel is
+   scannable at a glance without leaving the monochrome palette. */
+.status-val.active {
+    color: var(--ink);
+    text-shadow: var(--glow);
+}
+
+/* The distance is context for the postal, not a value of its own. */
+.status-sub {
+    color: var(--dim);
+    text-shadow: none;
+    margin-left: calc(4 * var(--u));
+}
+
+#row-postal.hidden {
+    display: none;
+}
+
+/* A change is easy to miss on a panel you stop reading after a while, so the
+   row flashes its border and the value pops when the server sends a new one. */
+.status-row.changed {
+    animation: row-flash 700ms ease-out;
+}
+
+.status-val.changed {
+    animation: val-pop 700ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes row-flash {
+    0%   { border-color: var(--ink); background: rgba(255, 255, 255, 0.22); }
+    35%  { border-color: var(--ink); background: rgba(255, 255, 255, 0.10); }
+    100% { border-color: var(--edge); background: var(--panel); }
+}
+
+@keyframes val-pop {
+    0%   { transform: translateX(calc(10 * var(--u))); opacity: 0; }
+    45%  { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(0); opacity: 1; }
+}
+
+/* ---------- toasts ---------- */
+
+.toasts {
+    position: absolute;
+    top: calc(24 * var(--u));
+    right: calc(24 * var(--u));
+    transition: top 160ms ease-out;
+    width: calc(250 * var(--u));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: calc(7 * var(--u));
+}
+
+/* They share a corner, so the stack steps down out of the prompt's way rather
+   than letting a notification land on top of it. */
+.toasts.below-prompt {
+    top: calc(72 * var(--u));
+}
+
+.toast {
+    position: relative;
+    width: 100%;
+    padding: calc(9 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u));
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-left: calc(3 * var(--u)) solid var(--ink);
+    overflow: hidden;
+    animation: toast-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The exit is driven by a class rather than a timeout on the element so the
+   node is only removed once the slide-out has actually finished. */
+.toast.out {
+    animation: toast-out 260ms ease-in forwards;
+}
+
+.toast-title {
+    font-size: calc(9 * var(--u));
+    letter-spacing: 0.22em;
+    color: var(--dim);
+    margin-bottom: calc(3 * var(--u));
+}
+
+.toast-body {
+    font-size: calc(12 * var(--u));
+    line-height: 1.3;
+}
+
+/* Shrinking rule along the bottom = how long the toast has left. */
+.toast-life {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: calc(2 * var(--u));
+    width: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+    animation: toast-life linear forwards;
+}
+
+@keyframes toast-in {
+    from { transform: translateX(calc(100% + 24 * var(--u))); opacity: 0; }
+    to   { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes toast-out {
+    from { transform: translateX(0); opacity: 1; max-height: calc(120 * var(--u)); }
+    to   { transform: translateX(calc(100% + 24 * var(--u))); opacity: 0; max-height: 0; }
+}
+
+@keyframes toast-life {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+}
+
+.pods {
+    position: absolute;
+    left: var(--map-left);
+    top: calc(var(--map-top) + var(--map-height) + 8 * var(--u));
+    display: flex;
+    gap: calc(7 * var(--u));
+}
+
+.pod {
+    position: relative;
+    width: calc(32 * var(--u));
+    height: calc(32 * var(--u));
+}
+
+.pod.hidden {
+    display: none;
+}
+
+.pod svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.pod-track,
+.pod-value {
+    fill: rgba(0, 0, 0, 0.65);
+    stroke-width: 3.5;
+}
+
+.pod-track {
+    stroke: var(--faint);
+}
+
+.pod-value {
+    fill: none;
+    stroke: var(--ink);
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+    transition: stroke-dashoffset 200ms linear;
+}
+
+.pod-value.low {
+    animation: fade 0.9s steps(1, end) infinite;
+}
+
+.glyph {
+    fill: none;
+    stroke: var(--dim);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    padding: calc(8 * var(--u));
+    transition: stroke 120ms linear;
+}
+
+.pod.active .glyph {
+    stroke: var(--ink);
+}
+
+/* ============ weapon pod ============ */
+
+/* Bottom right by default, clear of the dial that sits bottom centre. Placed
+   by its top-left corner rather than right/bottom because /hud drags it the
+   same way it drags the dial, and that works in one coordinate scheme. */
+.weapon {
+    position: fixed;
+    left: 92.2%;
+    top: 86.1%;
+    transform-origin: top left;
+    width: calc(104 * var(--u));
+    height: calc(104 * var(--u));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(3 * var(--u));
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.78);
+    border: 1px solid var(--edge);
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.85));
+    transition: opacity 160ms ease;
+    pointer-events: none;
+}
+
+/* !important because the OPACITY slider writes an inline opacity onto the pod,
+   which would otherwise outrank this and leave it showing while unarmed. */
+.weapon.hidden {
+    opacity: 0 !important;
+}
+
+/* While /hud is open the pod is grabbable, so it has to take the mouse back.
+   The ring is a box-shadow rather than an outline because an outline would
+   draw a square around a circular pod. */
+.weapon.draggable {
+    pointer-events: auto;
+    cursor: move;
+    box-shadow: 0 0 0 calc(1 * var(--u)) var(--edge);
+}
+
+/* Every glyph is in the markup; the kind- class on the pod picks one. They're
+   game-icons.net originals, so each is a solid 512x512 silhouette that only
+   needs a fill -- no strokes anywhere. */
+.weapon > svg {
+    display: none;
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+    fill: var(--ink);
+    stroke: none;
+}
+
+.weapon.kind-pistol   .w-pistol,
+.weapon.kind-smg      .w-smg,
+.weapon.kind-rifle    .w-rifle,
+.weapon.kind-shotgun  .w-shotgun,
+.weapon.kind-sniper   .w-sniper,
+.weapon.kind-heavy    .w-heavy,
+.weapon.kind-thrown   .w-thrown,
+.weapon.kind-melee    .w-melee { display: block; }
+
+/* The long guns run corner to corner in their own box while the pistol and
+   the grenade sit small and centred, so those two get a little back. */
+.weapon.kind-pistol > svg,
+.weapon.kind-thrown > svg {
+    width: calc(40 * var(--u));
+    height: calc(40 * var(--u));
+}
+
+/* Sized so a full "12/9933" still clears the curve of the disc -- the widest
+   the count ever gets is a maxed-out reserve. */
+.ammo {
+    font-size: calc(11 * var(--u));
+    line-height: 1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+}
+
+/* Melee and the like have nothing to count. */
+.ammo.hidden {
+    display: none;
+}
+
+/* Reserve is context for the clip, the way the postal distance is. */
+.ammo-sep,
+#ammo-reserve {
+    color: var(--dim);
+}
+
+/* A single-count weapon (grenades, molotovs) shows just the number. */
+.weapon.single .ammo-sep,
+.weapon.single #ammo-reserve {
+    display: none;
+}
+
+/* ============ settings panel ============ */
+
+.panel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(340 * var(--u));
+    padding: calc(16 * var(--u)) calc(18 * var(--u)) calc(14 * var(--u));
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(calc(6 * var(--u)));
+    font-size: calc(11 * var(--u));
+    /* There are more settings than fit a short screen, so the panel scrolls
+       rather than running off the top and bottom of it. */
+    max-height: calc(880 * var(--u));
+    overflow-y: auto;
+}
+
+.panel::-webkit-scrollbar {
+    width: calc(4 * var(--u));
+}
+
+.panel::-webkit-scrollbar-thumb {
+    background: var(--edge);
+}
+
+.panel.hidden {
+    display: none;
+}
+
+.panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: calc(10 * var(--u));
+    margin-bottom: calc(12 * var(--u));
+    border-bottom: 1px solid var(--faint);
+    letter-spacing: 0.2em;
+    font-size: calc(10 * var(--u));
+}
+
+.x {
+    background: none;
+    border: 0;
+    color: var(--dim);
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.x:hover { color: var(--ink); }
+
+.hint {
+    color: var(--dim);
+    font-size: calc(9 * var(--u));
+    letter-spacing: 0.1em;
+    margin-bottom: calc(12 * var(--u));
+}
+
+.section {
+    font-size: calc(9 * var(--u));
+    letter-spacing: 0.22em;
+    color: var(--dim);
+    margin: calc(16 * var(--u)) 0 calc(10 * var(--u));
+    padding-top: calc(10 * var(--u));
+    border-top: 1px solid var(--faint);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    margin-bottom: calc(10 * var(--u));
+}
+
+.key {
+    width: calc(58 * var(--u));
+    font-size: calc(9 * var(--u));
+    letter-spacing: 0.18em;
+    color: var(--dim);
+}
+
+.val {
+    width: calc(38 * var(--u));
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--dim);
+    font-size: calc(10 * var(--u));
+}
+
+input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: calc(2 * var(--u));
+    background: var(--faint);
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: calc(11 * var(--u));
+    height: calc(11 * var(--u));
+    background: var(--ink);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+/* Toggle row: the label takes the slack and the switch sits hard right, so a
+   column of them lines up however long the labels get. */
+.trow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(10 * var(--u));
+    margin-bottom: calc(9 * var(--u));
+}
+
+.trow .key {
+    width: auto;
+    flex: 1;
+}
+
+.sw {
+    position: relative;
+    flex: none;
+    width: calc(32 * var(--u));
+    height: calc(15 * var(--u));
+    padding: 0;
+    background: none;
+    border: 1px solid var(--faint);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.sw::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: calc(2 * var(--u));
+    width: calc(9 * var(--u));
+    height: calc(9 * var(--u));
+    border-radius: 50%;
+    background: var(--dim);
+    transform: translateY(-50%);
+    transition: left 120ms ease, background 120ms ease;
+}
+
+.sw.on {
+    border-color: var(--edge);
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.sw.on::after {
+    left: calc(19 * var(--u));
+    background: var(--ink);
+}
+
+.seg-toggle {
+    display: flex;
+    border: 1px solid var(--faint);
+}
+
+.seg-toggle button {
+    background: none;
+    border: 0;
+    color: var(--dim);
+    padding: calc(4 * var(--u)) calc(12 * var(--u));
+    font-size: calc(9 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    cursor: pointer;
+}
+
+.seg-toggle button.active {
+    background: var(--ink);
+    color: #000;
+}
+
+.panel-foot {
+    display: flex;
+    gap: calc(8 * var(--u));
+    margin-top: calc(14 * var(--u));
+    padding-top: calc(12 * var(--u));
+    border-top: 1px solid var(--faint);
+}
+
+.panel-foot button {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--edge);
+    color: var(--dim);
+    padding: calc(7 * var(--u)) 0;
+    font-size: calc(9 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    cursor: pointer;
+    transition: all 120ms linear;
+}
+
+.panel-foot button:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+}
+
+.panel-foot button.primary {
+    background: var(--ink);
+    color: #000;
+    border-color: var(--ink);
+}
+
+#audio-note {
+    margin: calc(10 * var(--u)) 0 0;
+    min-height: calc(12 * var(--u));
+}

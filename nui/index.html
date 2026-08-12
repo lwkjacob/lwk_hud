@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="hud" class="hud hidden">
+        <div class="dial" id="dial">
+            <svg class="gauge" viewBox="0 0 240 240">
+                <!-- Artificial horizon, aircraft only. The dark face is the
+                     instrument; the group inside it banks with the aircraft and
+                     slides with pitch, and the clip keeps it in the bezel. The
+                     speed readout sits over the middle of it, so the dial's own
+                     centre is the aircraft reference and no extra mark is
+                     drawn. -->
+                <g id="horizon" class="horizon">
+                    <defs>
+                        <clipPath id="horizon-clip">
+                            <circle cx="120" cy="120" r="74"></circle>
+                        </clipPath>
+                    </defs>
+                    <circle class="horizon-face" cx="120" cy="120" r="74"></circle>
+                    <g clip-path="url(#horizon-clip)">
+                        <g id="horizon-inner">
+                            <rect class="horizon-ground" x="-260" y="0"
+                                  width="520" height="320"></rect>
+                            <path class="horizon-line" d="M-260 0H260"></path>
+                            <path class="horizon-ladder"
+                                  d="M-13 -16h26 M-22 -32h44 M-13 16h26 M-22 32h44"></path>
+                        </g>
+                    </g>
+                    <circle class="horizon-bezel" cx="120" cy="120" r="74"></circle>
+                </g>
+
+                <g id="ticks"></g>
+                <path id="rpm-track" class="arc track"></path>
+                <path id="rpm-redline" class="arc redline"></path>
+                <path id="rpm-fill" class="arc value"></path>
+                <path id="fuel-track" class="arc mini track"></path>
+                <path id="fuel-fill" class="arc mini value"></path>
+                <path id="eng-track" class="arc mini track"></path>
+                <path id="eng-fill" class="arc mini value"></path>
+                <text id="fuel-label" class="mini-label">F</text>
+                <text id="eng-label" class="mini-label">E</text>
+            </svg>
+
+            <div class="center">
+                <div class="speed" id="speed">0</div>
+                <div class="unit" id="unit">MPH</div>
+                <div class="gear-row">
+                    <span class="arrow" id="ind-left">&#9664;</span>
+                    <span class="gear" id="gear">N</span>
+                    <span class="arrow" id="ind-right">&#9654;</span>
+                </div>
+
+                <!-- Aircraft only, in place of the gear pill. -->
+                <div class="alt-row">
+                    <span class="alt-key">ALT</span>
+                    <span class="alt" id="alt">0</span>
+                    <span class="alt-key" id="alt-unit">FT</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="status">
+            <span class="icon" id="lights">
+                <svg viewBox="0 0 24 24">
+                    <path class="lamp" d="M13 5H9a7 7 0 0 0 0 14h4z"></path>
+                    <!-- Low beams dip; the .beam class swaps in the flat pair. -->
+                    <g class="rays low">
+                        <path d="M15.5 7.6l5 2"></path>
+                        <path d="M15.5 12l5 2"></path>
+                        <path d="M15.5 16.4l5 2"></path>
+                    </g>
+                    <g class="rays high">
+                        <path d="M15.5 7.6h5"></path>
+                        <path d="M15.5 12h5"></path>
+                        <path d="M15.5 16.4h5"></path>
+                    </g>
+                </svg>
+            </span>
+
+            <span class="icon" id="belt">
+                <svg viewBox="0 0 24 24">
+                    <path d="M6 3.5l7 9.5"></path>
+                    <rect x="9.5" y="13" width="9" height="7.5" rx="1.6"></rect>
+                    <path d="M13.5 13v7.5"></path>
+                </svg>
+            </span>
+
+            <!-- Top-down car: the body is always drawn, each panel appears
+                 only while its bit is set, the way a real door-ajar lamp
+                 shows you which one you left open. -->
+            <span class="icon" id="doors">
+                <svg viewBox="0 0 24 24">
+                    <rect class="body" x="9" y="3.5" width="6" height="17" rx="1.5"></rect>
+                    <path class="door d-fl" d="M9 6.5L3.6 8v3.5L9 10.5"></path>
+                    <path class="door d-rl" d="M9 13l-5.4 1v3.5L9 17"></path>
+                    <path class="door d-fr" d="M15 6.5L20.4 8v3.5L15 10.5"></path>
+                    <path class="door d-rr" d="M15 13l5.4 1v3.5L15 17"></path>
+                    <path class="door d-hood" d="M9.6 3.5V1.2h4.8v2.3"></path>
+                    <path class="door d-boot" d="M9.6 20.5v2.3h4.8v-2.3"></path>
+                </svg>
+            </span>
+
+            <span class="icon" id="engine">
+                <svg viewBox="0 0 24 24">
+                    <path d="M3 11h2V9h2V7h3v2h3V7h2v2h3l2 2v2h-2v3h-3v2H8v-2H5v-3H3z"></path>
+                </svg>
+            </span>
+
+            <!-- Aircraft only, and only on planes: helicopters have nothing to
+                 raise. Lit with the wheels down, blinking while they move. -->
+            <span class="icon" id="landing-gear">
+                <svg viewBox="0 0 24 24">
+                    <path d="M9 3.4h6"></path>
+                    <path d="M12 3.4v5.2"></path>
+                    <path d="M12 8.6l-3.4 4.6"></path>
+                    <path d="M12 8.6l3.4 4.6"></path>
+                    <circle cx="7.4" cy="16.6" r="3.1"></circle>
+                    <circle cx="16.6" cy="16.6" r="3.1"></circle>
+                </svg>
+            </span>
+
+            <!-- Watercraft only; the boat class on the dial swaps this in for
+                 the doors and the handbrake. -->
+            <span class="icon" id="anchor">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="4.4" r="2.2"></circle>
+                    <path d="M12 6.6v13.4"></path>
+                    <path d="M7.6 9.8h8.8"></path>
+                    <path d="M4 13.6a9 9 0 0 0 16 0"></path>
+                    <path d="M4 13.6l-1.7-2.5"></path>
+                    <path d="M20 13.6l1.7-2.5"></path>
+                </svg>
+            </span>
+
+            <span class="icon" id="brake">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="6.2"></circle>
+                    <path d="M12 8.6v4"></path>
+                    <path d="M12 15.2v.1"></path>
+                    <path d="M4 7.6a10 10 0 0 0 0 8.8"></path>
+                    <path d="M20 7.6a10 10 0 0 1 0 8.8"></path>
+                </svg>
+            </span>
+        </div>
+    </div>
+
+    <div id="player-hud">
+        <div class="location" id="location">
+            <div class="compass">
+                <span class="dir" id="compass">N</span>
+                <span class="deg" id="bearing">000&deg;</span>
+            </div>
+            <div class="place">
+                <div class="street" id="street">&nbsp;</div>
+                <div class="zone" id="zone">&nbsp;</div>
+            </div>
+            <div class="clock" id="clock">00:00</div>
+        </div>
+
+        <div class="map-frame" id="map-frame"></div>
+
+        <!-- Posted limit, sitting in the map's bottom-right corner. Black on
+             white, because that's what a speed limit sign looks like and the
+             HUD's palette happens to already be exactly that. -->
+        <div class="limit hidden" id="limit">
+            <span class="limit-key">SPEED</span>
+            <span class="limit-key">LIMIT</span>
+            <span class="limit-val" id="limit-val">0</span>
+        </div>
+
+        <div class="toasts" id="toasts"></div>
+
+        <div class="status-panel" id="status-panel">
+            <div class="status-row" id="row-priority">
+                <span class="status-key">Priority</span>
+                <span class="status-val" id="st-priority">
+                    <span id="st-priority-label">Inactive</span>
+                    <span class="status-sub" id="st-priority-sub"></span>
+                </span>
+            </div>
+            <div class="status-row" id="row-aop">
+                <span class="status-key">AOP</span>
+                <span class="status-val" id="st-aop">None</span>
+            </div>
+            <div class="status-row" id="row-peacetime">
+                <span class="status-key">PeaceTime</span>
+                <span class="status-val" id="st-peacetime">Inactive</span>
+            </div>
+            <div class="status-row" id="row-postal">
+                <span class="status-key">Nearest Postal</span>
+                <span class="status-val active">
+                    <span id="st-postal">----</span>
+                    <span class="status-sub" id="st-postal-dist"></span>
+                </span>
+            </div>
+        </div>
+
+        <div class="pods" id="pods">
+            <div class="pod" id="pod-voice">
+                <svg viewBox="0 0 40 40">
+                    <circle class="pod-track" cx="20" cy="20" r="17"></circle>
+                    <circle class="pod-value" cx="20" cy="20" r="17"></circle>
+                </svg>
+                <svg class="glyph" viewBox="0 0 24 24">
+                    <path d="M12 3.5a2.8 2.8 0 0 1 2.8 2.8v4.9a2.8 2.8 0 0 1-5.6 0V6.3A2.8 2.8 0 0 1 12 3.5z"></path>
+                    <path d="M5.8 11.2a6.2 6.2 0 0 0 12.4 0"></path>
+                    <path d="M12 17.4v3.1"></path>
+                </svg>
+            </div>
+
+            <div class="pod" id="pod-health">
+                <svg viewBox="0 0 40 40">
+                    <circle class="pod-track" cx="20" cy="20" r="17"></circle>
+                    <circle class="pod-value" cx="20" cy="20" r="17"></circle>
+                </svg>
+                <svg class="glyph" viewBox="0 0 24 24">
+                    <path d="M12 20.3S4.2 15.5 4.2 10.1A3.9 3.9 0 0 1 12 7.7a3.9 3.9 0 0 1 7.8 2.4c0 5.4-7.8 10.2-7.8 10.2z"></path>
+                </svg>
+            </div>
+
+            <div class="pod" id="pod-armour">
+                <svg viewBox="0 0 40 40">
+                    <circle class="pod-track" cx="20" cy="20" r="17"></circle>
+                    <circle class="pod-value" cx="20" cy="20" r="17"></circle>
+                </svg>
+                <svg class="glyph" viewBox="0 0 24 24">
+                    <path d="M12 3.2l7 2.9v5.1c0 4.4-2.9 8.3-7 9.6-4.1-1.3-7-5.2-7-9.6V6.1l7-2.9z"></path>
+                </svg>
+            </div>
+
+            <div class="pod" id="pod-stamina">
+                <svg viewBox="0 0 40 40">
+                    <circle class="pod-track" cx="20" cy="20" r="17"></circle>
+                    <circle class="pod-value" cx="20" cy="20" r="17"></circle>
+                </svg>
+                <svg class="glyph" viewBox="0 0 24 24">
+                    <path d="M13.4 2.6L4.8 13.9h6.1l-1.3 7.5 8.6-11.3h-6.1l1.3-7.5z"></path>
+                </svg>
+            </div>
+
+            <div class="pod hidden" id="pod-breath">
+                <svg viewBox="0 0 40 40">
+                    <circle class="pod-track" cx="20" cy="20" r="17"></circle>
+                    <circle class="pod-value" cx="20" cy="20" r="17"></circle>
+                </svg>
+                <svg class="glyph" viewBox="0 0 24 24">
+                    <path d="M12 3.1c3.6 4.3 5.4 7.4 5.4 9.6a5.4 5.4 0 0 1-10.8 0c0-2.2 1.8-5.3 5.4-9.6z"></path>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weapon pod, bottom right. One disc, the glyph for whatever's in hand
+         and the ammo under it. No rings; those live under the minimap. -->
+    <div id="weapon" class="weapon hidden kind-pistol">
+        <!-- Glyphs from game-icons.net, CC BY 3.0; see the credits in
+             README.md. All eight are in the markup and the kind- class on the
+             pod picks whichever one you're holding. -->
+        <svg class="w-pistol" viewBox="0 0 512 512"><path d="M55.505 435.172h91.88v-16.518h-91.88zm265.317-173.437v-49.326l16.518-.795v66.639H218.618c2.158-5.162 4.316-11.356 6.442-16.518zM466.385 76.828l14.949 9.405h-14.949zm-387.136.114h15.486v9.291H79.249zm179.982 138.45c.207 9.374 2.468 21.442 10.592 32.458-9.952-2.065-22.712-14.03-30.61-22.444 1.353-3.407 2.602-6.504 3.697-9.219zm-134.558-63.088v-49.553h16.518v49.553zm66.071 0v-49.553h16.518v49.553zm-120.786 0v-49.553h38.198v49.553zm87.75 0v-49.553h16.519v49.553zM96.49 217.488c.413-12.389-14.608-33.335-30.899-33.335-20.977 0-11.593-8.104-1.331-15.33H486V187.9l-254.312 12.285c-4.976 11.625-22.712 56.976-36.39 92.149l4.779 10.324-9.477 1.858c-3.49 9.033-11.5 29.69-14.856 38.414l3.645 9.797-8.26 2.953c-12.388 32.313-17.55 46.456-17.55 46.456H53.44S26 393.216 26 385.216c-.124-43.99 69.292-131.74 70.49-167.728zM223.78 102.75H486v49.553H223.78z"></path></svg>
+        <svg class="w-smg" viewBox="0 0 512 512"><path d="M400.29 24v32h10v35.666h24.626c.193 18.416-.062 35.84 0 52.85H410.29V152h-45.936l5.986-11.975L376.854 127H70.62v17.355L88.06 152H26.29V56h16V40l16-16h32v32h224c8.472-7.114 5.74-20.712 6-32h10v32h22c10.133-11.125 18.67-31.843 32-32zM336 81H112v18h224zm149.533 23l.176 27.523h-32.706V104zM347.73 145l-7 14H140.022l-35-14zm3.79 32c-.076 2.743-.207 5.814-.448 9.104-.786 10.733-2.02 23.154-7.87 33-6.42 10.813-17.17 17.783-28.052 21.43-14.33 4.8-31.26 6.012-46.304-.22-7.23-2.994-13.278-8.29-18.555-13.86V344h-120c2.114-46.595 6.846-96 32.833-144-6.875-7.313-12.83-15.085-18.502-23h105.67v21.45c1.643 2.234 4.083 5.428 7.6 9.517 5.91 6.875 14.058 14.15 17.844 15.72 9.593 3.972 22.743 3.45 33.698-.22 7.47-2.503 14.832-7.723 18.295-13.553 2.368-3.988 4.684-15.443 5.394-25.127.22-2.99.272-5.405.323-7.787zm-59.25 0c-8.867 15.22.87 22.81 13.966 33.29-26.754-6.708-34.985-15.372-30.556-33.29zM230 231h-48v18h48zm0 40h-64v18h64zm0 40h-73.482v18H230zm20.29 51v126h-64V362z"></path></svg>
+        <svg class="w-rifle" viewBox="0 0 512 512"><path d="M293.558 241.704l-30.06 30.06a167.363 167.363 0 0 0 123.006 23.162l-8.044-40.39a126.157 126.157 0 0 1-84.902-12.832zm-139.303 75.694a3.761 3.761 0 0 0 1.13 2.792l18.666 18.666a4.783 4.783 0 0 0 5.07 1.197c4.703-1.845 8.975 3.075 10.728 11.51l6.375 30.459a9.555 9.555 0 0 0 11.31 7.404l4.23-.905a15.385 15.385 0 0 0 11.918-18.217l-6.757-32.287a10.26 10.26 0 0 1 2.743-9.391l27.217-27.218a12.376 12.376 0 0 0 0-17.502l-11.061-11.062 50.894-50.894-32.278-32.279-33.151 33.152 3.964 3.964-70.64 70.64s-.117 14.91-.358 19.97zm57.834-2.003a9.673 9.673 0 0 1 0-13.68l10.712-10.712a9.673 9.673 0 0 1 13.68 0l1.603 1.604a9.673 9.673 0 0 1 0 13.68l-10.745 10.745a9.673 9.673 0 0 1-13.646-.033l-1.604-1.604zm-100.56 161.21a9.908 9.908 0 0 1-1.952 2.784l-5.145 5.145a5.007 5.007 0 0 1-7.08 0l-42.717-42.717a7.91 7.91 0 0 1-.258-10.912l63.37-69.702.365-.365a10.907 10.907 0 0 1 4.504-2.71l3.59-1.113a11.095 11.095 0 0 0 5.926-4.397l11.71-17.377 23.353 23.353zM384.012 93.991a4.701 4.701 0 0 0-6.648 0l-15.707 15.707-4.38-4.38 20.926-20.926 8.85 2.468a15.126 15.126 0 0 0 14.769-3.914l26.345-26.345-9.109-20.012a6.793 6.793 0 0 1 1.38-7.612l.764-.765c2.718-2.718 7.455-3.05 10.173-.332l15.316 15.316 6.582-6.582 6.408 6.408-6.59 6.59 2.991 2.992-75.76 75.76-12.017-12.017 15.707-15.708a4.701 4.701 0 0 0 0-6.648zm-40.207 24.45l18.575 18.574a7.193 7.193 0 0 1 .423 9.715l-51.875 61.748a7.193 7.193 0 0 1-10.596.458l-23.527-23.528a7.193 7.193 0 0 1 0-10.172l56.811-56.812a7.193 7.193 0 0 1 10.173 0z"></path></svg>
+        <svg class="w-shotgun" viewBox="0 0 512 512"><path d="M472.133 19.812L162.52 197.03l21.996 34.133L483.97 38.183l-11.837-18.37zm-71.897 93.748l-117.627 75.8 16.35 10.41c45.98-32.88 82.61-61.844 100.483-82.544l.793-3.666zm-134.283 86.535l-100.125 64.523 20.48 12.13c34.023-22.565 66.99-44.805 96.788-65.74l-17.143-10.913zm-118.826 6.277l-6.227 4.012c-6.594 19.98-1.4 36.31 7.81 43.852l20.677-13.323-22.26-34.54zm-23.71 42.045c-5.512 5.532-12.928 13.198-22.288 23.64-17.225 19.212-36.353 43.545-43.47 60.405-18.543 43.928-15.34 97.99-18 147.736 2.41 7.08 5.408 9.92 8.197 11.137 2.96 1.292 6.896 1.194 11.74-.824 9.393-3.91 19.696-15.595 22.262-25.282-.174-2.232-.92-12.117-1.237-25.643-.356-15.14-.246-33.002 2.63-46.297 5.15-23.82 13.395-49.19 30.268-69.05 10.193-11.993 27.132-22.48 41.92-30.848 4.68-2.65 8.665-4.724 12.415-6.65-19.88-12.29-36.656-17.7-44.437-38.323zm-57.75 37.793l-37.638 9.64L43.6 320.01c5.432-11.014 13.33-22.587 22.064-33.8zm125.86 8.82l-1.154.532s-6.765 3.116-16.096 8.043c-.25 10.99-5.59 19.736-12.617 25.5-5.492 4.505-12.02 6.843-17.803 6.695-4.355-.112-8.346-1.367-12.013-4.55-1.8 1.62-3.36 3.18-4.606 4.644-2.444 2.876-4.69 5.96-6.77 9.197 6.78 5.595 14.91 8.5 22.928 8.704 10.763.276 21.213-3.827 29.68-10.773 12.754-10.462 20.973-28.17 18.45-47.99z"></path></svg>
+        <svg class="w-sniper" viewBox="0 0 512 512"><path d="M465.659 42.63l-16.16 11.83 11.82 15.69-.272.181 6.32 8.559 22.551-17-8-10.68-6.26 4.71-10-13.29zm-29.09 21.48L269.108 183.86c0 .54-.06 1.03-.06 1.54l-2.16 22.78a16 16 0 0 1-6.52 11.46l-41.91 30.5a16 16 0 0 1-22.35-3.52l-4.95-6.8-29.79 21.48c-1.67 1.22-2.011 3.74-.811 6l2.09 3.951a4.9 4.9 0 0 1-.158 5.37l-48 58.71a1.77 1.77 0 0 1-.282.27l-90.699 70.42c-1.84 1.43-1.91 4.46-.15 6.76l40.82 54.179a5.69 5.69 0 0 0 4.41 2.41h.18a3.47 3.47 0 0 0 2.84-1.59l84.43-111.3a4.2 4.2 0 0 0 1.33-4.37s-3.04-16.07-2.32-17.07c0 0 28.7-38.39 28.95-38.58L454.788 88.7l-18.22-24.59zm-183.5 119.82l-54.14 39.39 10.118 13.91 41.91-30.5 2.112-22.8zm20.138 64.25l-38.629 29.6 7.49 15.37a5.14 5.14 0 0 0 4.73 2.87h.25a6 6 0 0 0 4.57-2.45l22.77-30.59a5.63 5.63 0 0 0 1-4.51l-2.18-10.29zm-59.44 45.6l-5.929 4.59a12.81 12.81 0 0 1-16.48 18.16l-2.26 3-2.26 3a20.27 20.27 0 0 0 30.08-14.81 20.1 20.1 0 0 0-3.15-13.94z"></path></svg>
+        <svg class="w-heavy" viewBox="0 0 512 512"><path d="M227.752 139.172l51.998 54.29 13-12.45-52-54.29-12.998 12.45zM187.74 256.424l9.683 10.11 56.33-53.952-9.684-10.11-56.33 53.952zM385.14 72.18l-38.345 72.733 24.227 25.294 74.315-35.176-60.198-62.85zm15.994-9.322l54.207 56.595 7.832-35.195-26.54-27.708-35.498 6.308zM48.828 433.784l20.75 21.666 9.39-8.992-20.752-21.666-9.388 8.992zm22.388-21.442l20.75 21.665 264.318-253.164-20.75-21.666L71.215 412.342z"></path></svg>
+        <svg class="w-thrown" viewBox="0 0 512 512"><path d="M253.713 25.463l-4.16 15.523C147.833 33.02 69.483 164.754 40.46 273.08l11.374 57.45C105.83 169.524 184.77 82.474 254.436 83.35l136.16 36.486 14.424-53.828-151.307-40.543zm164.695 62.78l-4.836 18.05 24.246 6.498c-1.23 1.64-2.35 3.376-3.353 5.175-5.413 9.698-8.35 22.035-8.35 35.55 0 13.513 2.937 25.85 8.35 35.548s14.18 17.628 25.46 17.628c11.278 0 20.043-7.93 25.456-17.627 5.414-9.7 8.352-22.035 8.352-35.55 0-13.512-2.938-25.848-8.35-35.546-4.145-7.425-10.26-13.8-17.956-16.387l.05-.19L418.41 88.24zm-162.88 14.017c-16.805 5.265-33.33 14.11-48.827 26.033l43.484 11.652c8.062-12.484 16.437-23.367 24.978-32.424l-19.635-5.26zm40.638 10.888c-8.584 7.96-17.527 18.798-26.414 32.04l66.496 17.818c-1.075-15.91-3.4-29.77-6.855-40.953l-33.227-8.905zm163.758 5.877c2.23 0 5.697 1.883 9.14 8.05 3.44 6.166 5.98 15.744 5.98 26.44 0 10.694-2.54 20.274-5.98 26.44-3.443 6.166-6.91 8.05-9.14 8.05-2.23 0-5.7-1.884-9.14-8.05-3.442-6.166-5.98-15.746-5.98-26.44 0-10.697 2.538-20.277 5.98-26.443 3.44-6.166 6.91-8.047 9.14-8.047zm-109.528 8.655c2.87 12.113 4.678 25.725 5.418 40.568l48.528 13.004c-7.46-18.074-17.346-33.997-29.266-46.96l-24.68-6.612zm-160.75 15.392c-18.056 17.506-34.11 39.42-46.763 64.79l66.03 17.695c9.335-25.593 19.883-48.854 31.226-68.955l-50.495-13.53zm69.762 18.694c-11.404 19.538-22.43 42.79-32.164 68.703l103.178 27.643c4.528-27.308 6.605-52.958 6.498-75.58l-77.512-20.767zm96.778 25.93c-.228 23.08-2.723 48.5-7.436 75.33l71.076 19.044c1.728-28.298-1.217-55.304-8.1-79.492l-55.54-14.88zm-221.15 37.413c-4.475 10.84-8.35 22.21-11.522 34.048-2.768 10.33-4.893 20.618-6.416 30.797l68.04 18.23c2.17-10.04 4.624-20.227 7.385-30.533 3.164-11.807 6.598-23.282 10.254-34.392l-67.74-18.15zm85.93 23.023c-3.733 11.077-7.225 22.543-10.39 34.355-2.762 10.308-5.183 20.513-7.29 30.56l106.593 28.56c3.198-9.752 6.204-19.8 8.966-30.108 3.165-11.813 5.877-23.488 8.183-34.947l-106.065-28.42zm124.247 33.293c-2.39 11.45-5.15 23.103-8.315 34.91-2.76 10.305-5.73 20.357-8.87 30.137l73.085 19.582c3.77-9.577 7.072-19.547 9.84-29.877 3.173-11.84 5.5-23.623 7.043-35.25l-72.783-19.502zm-230.256 27.3c-2 25.508-.197 50.033 4.86 72.49L173.51 395.6c.822-21.46 3.467-44.693 7.943-69.057l-66.498-17.818zm84.8 22.723c-4.306 24.693-6.634 48.122-7.153 69.267l82.693 22.158c10.122-18.572 19.82-40.026 28.437-63.564l-103.976-27.86zm122.28 32.763c-8.305 23.338-17.63 44.783-27.646 63.78l58.74 15.737c15.605-16.92 29.43-37.258 40.45-60.347l-71.543-19.17zM125.65 402.125c7.774 23.043 19.257 43.167 33.743 58.918l19.636 5.262c-3.55-15.012-5.47-32.33-5.76-51.42l-47.62-12.76zm66.998 17.953c.63 20.52 3.166 38.184 7.387 51.856l33.217 8.9c10.492-9.73 21.52-23.758 32.326-41.215l-72.93-19.542zm92.31 24.733c-9.796 16.388-20.118 30.428-30.698 41.653l24.68 6.613c20.423-6.398 40.43-18.082 58.683-34.152l-52.666-14.113z"></path></svg>
+        <svg class="w-melee" viewBox="0 0 512 512"><path d="M416.833 424.997a51.536 51.536 0 0 0-13.354 22.973l-78.98-78.98 44.972-44.97 78.98 78.978a51.536 51.536 0 0 0-22.974 13.354zm-209.087-202.24l-86.28-97.65 97.653 86.277 90.77 80.19 14.927-14.927c-90.534-99.383-137.713-167.87-176.19-212.085 0 0-39.608 13.795-122.627-38.08 0 0 7.062 120.442 252.034 296.948l9.913-9.913zm155.22 82.16a14.43 14.43 0 0 0-20.37-20.37l-57.57 57.567a14.43 14.43 0 0 0 20.37 20.37zM486 429.15a33.746 33.746 0 0 0-47.722 0l-8.646 8.647a33.746 33.746 0 0 0 0 47.722z"></path></svg>
+        <div class="ammo" id="ammo">
+            <span id="ammo-clip">0</span><span class="ammo-sep">/</span><span id="ammo-reserve">0</span>
+        </div>
+    </div>
+
+    <div id="prompt" class="prompt hidden">
+        <span class="prompt-key" id="prompt-key"></span>
+        <span class="prompt-text" id="prompt-text"></span>
+        <span class="prompt-bar hidden" id="prompt-bar"><i id="prompt-fill"></i></span>
+    </div>
+
+    <div id="settings" class="panel hidden">
+        <div class="panel-head">
+            <span>HUD SETTINGS</span>
+            <button class="x" id="close">&times;</button>
+        </div>
+
+        <p class="hint">Drag the dial or the weapon pod to reposition them.</p>
+
+        <div class="row">
+            <span class="key">UNIT</span>
+            <div class="seg-toggle">
+                <button data-unit="mph" id="unit-mph">MPH</button>
+                <button data-unit="kmh" id="unit-kmh">KM/H</button>
+            </div>
+        </div>
+
+        <div class="row">
+            <span class="key">SIZE</span>
+            <input type="range" id="scale" min="0.5" max="2" step="0.05">
+            <span class="val" id="scale-val">1.00</span>
+        </div>
+
+        <div class="row">
+            <span class="key">OPACITY</span>
+            <input type="range" id="opacity" min="0.2" max="1" step="0.05">
+            <span class="val" id="opacity-val">1.00</span>
+        </div>
+
+        <div class="row">
+            <span class="key">ALARM</span>
+            <input type="range" id="alarmVolume" min="0" max="1" step="0.05">
+            <span class="val" id="alarmVolume-val">0.35</span>
+        </div>
+
+        <div class="row">
+            <span class="key">CLICK</span>
+            <input type="range" id="clickVolume" min="0" max="1" step="0.05">
+            <span class="val" id="clickVolume-val">0.50</span>
+        </div>
+
+        <div class="section">WEAPON POD</div>
+
+        <div class="trow">
+            <span class="key">SHOW POD</span>
+            <button class="sw" id="showWeapon"></button>
+        </div>
+
+        <div class="row">
+            <span class="key">SIZE</span>
+            <input type="range" id="weaponScale" min="0.5" max="2" step="0.05">
+            <span class="val" id="weaponScale-val">1.00</span>
+        </div>
+
+        <div class="section">STATUS PANEL</div>
+
+        <div class="trow">
+            <span class="key">PRIORITY</span>
+            <button class="sw" id="showPriority"></button>
+        </div>
+
+        <div class="trow">
+            <span class="key">AOP</span>
+            <button class="sw" id="showAop"></button>
+        </div>
+
+        <div class="trow">
+            <span class="key">PEACETIME</span>
+            <button class="sw" id="showPeacetime"></button>
+        </div>
+
+        <div class="trow">
+            <span class="key">NEAREST POSTAL</span>
+            <button class="sw" id="showPostal"></button>
+        </div>
+
+        <div class="section">SPEED LIMIT</div>
+
+        <div class="trow">
+            <span class="key">SHOW SIGN</span>
+            <button class="sw" id="showLimit"></button>
+        </div>
+
+        <div class="trow">
+            <span class="key">FLASH WHEN OVER</span>
+            <button class="sw" id="limitFlash"></button>
+        </div>
+
+        <div class="section">SCREEN</div>
+
+        <div class="trow">
+            <span class="key">COMPASS BAR</span>
+            <button class="sw" id="showLocation"></button>
+        </div>
+
+        <div class="trow">
+            <span class="key">STATUS RINGS</span>
+            <button class="sw" id="showPods"></button>
+        </div>
+
+        <div class="section">MINIMAP</div>
+
+        <p class="hint">Moves the real minimap; the frame follows it.</p>
+
+        <div class="row">
+            <span class="key">NUDGE X</span>
+            <input type="range" id="mapOffX" min="-400" max="400" step="1">
+            <span class="val" id="mapOffX-val">0</span>
+        </div>
+
+        <div class="row">
+            <span class="key">NUDGE Y</span>
+            <input type="range" id="mapOffY" min="-400" max="400" step="1">
+            <span class="val" id="mapOffY-val">0</span>
+        </div>
+
+        <div class="panel-foot">
+            <button id="reset">RESET</button>
+            <button id="done" class="primary">DONE</button>
+        </div>
+
+        <p class="hint" id="audio-note"></p>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

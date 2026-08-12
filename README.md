@@ -2,7 +2,7 @@
 
 Minimal black & white HUD for FiveM.
 
-`[ BANNER IMAGE HERE ]`
+![Banner](images/banner.png)
 
 ![Feature showcase](images/showcase.png)
 

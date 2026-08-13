@@ -175,13 +175,12 @@
         <div class="toasts" id="toasts"></div>
 
         <div class="status-panel" id="status-panel">
-            <div class="status-row" id="row-priority">
-                <span class="status-key">Priority</span>
-                <span class="status-val" id="st-priority">
-                    <span id="st-priority-label">Inactive</span>
-                    <span class="status-sub" id="st-priority-sub"></span>
-                </span>
-            </div>
+            <!-- One row per priority zone, built from the server's list: a
+                 single statewide priority is a list of one and looks exactly
+                 as it always has, while a dual-priority server gets a row
+                 each. Empty until the first state message arrives, and the
+                 stylesheet hides it while it is. -->
+            <div id="priority-rows"></div>
             <div class="status-row" id="row-aop">
                 <span class="status-key">AOP</span>
                 <span class="status-val" id="st-aop">None</span>
@@ -317,6 +316,59 @@
             <span class="key">CLICK</span>
             <input type="range" id="clickVolume" min="0" max="1" step="0.05">
             <span class="val" id="clickVolume-val">0.50</span>
+        </div>
+
+        <div class="section">COLOUR</div>
+
+        <p class="hint">Primary is what you read; accent is what wants your eye.
+            Pick a preset, or raise SATURATION first and then dial in the HUE.</p>
+
+        <div class="row">
+            <span class="key">PRIMARY</span>
+            <div class="swatches" id="primary-swatches"></div>
+            <span class="chip" id="primary-chip"></span>
+        </div>
+
+        <div class="row">
+            <span class="key">HUE</span>
+            <input type="range" id="primaryHue" min="0" max="360" step="1">
+            <span class="val" id="primaryHue-val">0</span>
+        </div>
+
+        <div class="row">
+            <span class="key">SATURATION</span>
+            <input type="range" id="primarySat" min="0" max="100" step="1">
+            <span class="val" id="primarySat-val">0</span>
+        </div>
+
+        <div class="row">
+            <span class="key">BRIGHTNESS</span>
+            <input type="range" id="primaryLevel" min="25" max="100" step="1">
+            <span class="val" id="primaryLevel-val">100</span>
+        </div>
+
+        <div class="row">
+            <span class="key">ACCENT</span>
+            <div class="swatches" id="accent-swatches"></div>
+            <span class="chip" id="accent-chip"></span>
+        </div>
+
+        <div class="row">
+            <span class="key">HUE</span>
+            <input type="range" id="accentHue" min="0" max="360" step="1">
+            <span class="val" id="accentHue-val">0</span>
+        </div>
+
+        <div class="row">
+            <span class="key">SATURATION</span>
+            <input type="range" id="accentSat" min="0" max="100" step="1">
+            <span class="val" id="accentSat-val">0</span>
+        </div>
+
+        <div class="row">
+            <span class="key">BRIGHTNESS</span>
+            <input type="range" id="accentLevel" min="25" max="100" step="1">
+            <span class="val" id="accentLevel-val">100</span>
         </div>
 
         <div class="section">WEAPON POD</div>

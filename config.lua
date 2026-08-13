@@ -4,6 +4,19 @@ Config = {}
 -- choice wins; this is only the default for a fresh install.
 Config.SpeedUnit = 'mph'
 
+-- Starting colours, as #rrggbb. Once a player picks their own in /hud their
+-- saved choice wins; these are only the defaults for a fresh install, so a
+-- server can ship its own livery without every player having to set it.
+--
+-- PRIMARY is everything you read: the speed, the gauges, the text, the lit
+-- tell-tales. ACCENT is everything that wants your eye: the redline, a low
+-- tank, a warning lamp, an active priority, the over-limit sign, a toast.
+-- White for both is the stock monochrome look.
+Config.Colours = {
+    primary = '#ffffff',
+    accent = '#ffffff'
+}
+
 -- Turn-signal flash cadence, in ms. The game exposes which indicators are on
 -- but never the lamp's on/off phase, so the HUD derives it from the game clock
 -- at this period. If your arrows run against the vehicle's own lamps, nudge
@@ -166,3 +179,51 @@ Config.PriorityCooldownSeconds = 15 * 60
 -- Start that cooldown automatically whenever a priority ends. Turn this off if
 -- you'd rather admins call `/priority cooldown` by hand.
 Config.AutoCooldownOnEnd = true
+
+-- Dual priority. A server big enough to roleplay the whole state has the same
+-- problem every time: one pursuit in Sandy Shores locks out everybody working
+-- Los Santos, because there is only one priority to claim. Turning this on
+-- splits it in two -- each zone gets its own holder, its own cooldown, its own
+-- hold, and its own row on the HUD.
+--
+-- Off, everything below is ignored and the commands behave exactly as they
+-- always have: `/priority` claims the one and only priority.
+--
+-- On, every command takes a zone, and it can go either side of the
+-- subcommand -- people type it both ways:
+--   /pr city              claim the city priority
+--   /pr end county        end the county one
+--   /pr county end        the same thing
+--   /pr cd 10 city        ten-minute cooldown on the city
+--   /pr reset all         both at once (admin subcommands only)
+--
+-- `/pr end` on its own still works when you only hold one of them, because
+-- there is nothing to be ambiguous about.
+Config.Priority = {
+    dual = false,
+
+    -- Whether one player may hold both zones at once. On a server that split
+    -- them to spread the roleplay out, letting one person take the lot rather
+    -- defeats the point -- so this defaults to refusing the second claim.
+    onePerPlayer = true,
+
+    -- Read only when dual is on, and drawn on the HUD in this order.
+    --   id       what the zone is keyed on internally; must be unique
+    --   label    the HUD row's key, and the word in its toasts. The status
+    --            rows are narrow, so short labels leave the most room for
+    --            the holder's name
+    --   aliases  what a player may type; the id itself always works
+    --   cooldownSeconds  optional, overrides Config.PriorityCooldownSeconds
+    zones = {
+        {
+            id = 'city',
+            label = 'CITY',
+            aliases = { 'c', 'ls', 'lossantos' }
+        },
+        {
+            id = 'county',
+            label = 'COUNTY',
+            aliases = { 'co', 'bc', 'blaine' }
+        }
+    }
+}

@@ -428,7 +428,11 @@
 
     // ---------- server state ----------
 
-    var shown = { priority: null, aop: null, peacetime: null };
+    // What each status row last displayed, so a change can flash and the first
+    // payload after a join can't. Keys are added as rows appear rather than
+    // listed up front, because the priority rows are built from the server's
+    // zone list and there may be one of them or several.
+    var shown = {};
 
     // Re-adding the class in the same frame won't restart a CSS animation --
     // the layout read between the remove and the add is what forces it to.
@@ -440,17 +444,23 @@
 
     // `id` is the element the text goes in; `wrapId` is the one that carries the
     // lit state and gets flashed. They differ for priority, whose value is a
-    // label plus a separately-updated countdown.
+    // label plus a separately-updated countdown. Either may be an element
+    // instead of an id, because the priority rows are built at runtime and
+    // never get ids of their own.
+    function statusNode(x) {
+        return typeof x === 'string' ? $(x) : x;
+    }
+
     function setStatus(key, id, text, active, wrapId) {
-        var node = $(id);
-        var wrap = wrapId ? $(wrapId) : node;
+        var node = statusNode(id);
+        var wrap = wrapId ? statusNode(wrapId) : node;
 
         node.textContent = text;
         wrap.classList.toggle('active', !!active);
 
         // First payload after a join is the current state, not a change, so it
         // shouldn't flash the whole panel at the player.
-        if (shown[key] !== null && shown[key] !== text) {
+        if (shown[key] !== undefined && shown[key] !== text) {
             replay(wrap);
             replay(wrap.parentNode);
         }
@@ -485,22 +495,102 @@
 
     var PRIORITY_LABEL = { none: 'Inactive', hold: 'On Hold', cooldown: 'Cooldown' };
 
+    // ---------- priority rows ----------
+    //
+    // The server sends a list of priority zones -- one entry on a normal
+    // server, one per zone when Config.Priority.dual is on -- and the rows are
+    // built from it rather than sitting in the markup, so both cases are the
+    // same code path and a server can rename or re-order its zones without
+    // anything here knowing about it.
+
+    var priorityRows = {};   // zone id -> { row, label, sub, wrap }
+    var prioritySig = '';    // the zone list we last built from
+
+    function titleCase(text) {
+        return String(text).toLowerCase().replace(/\b[a-z]/g, function (c) {
+            return c.toUpperCase();
+        });
+    }
+
+    function buildPriorityRows(list) {
+        // Rebuilding on every state message would throw away the mid-flight
+        // flash animations, so it only happens when the zones themselves
+        // change -- a resource restart, or dual being switched on.
+        var sig = list.map(function (z) { return z.id + ':' + z.label; }).join('|');
+        if (sig === prioritySig) return;
+        prioritySig = sig;
+
+        var host = $('priority-rows');
+        host.textContent = '';
+        priorityRows = {};
+
+        list.forEach(function (zone) {
+            var row = document.createElement('div');
+            row.className = 'status-row';
+
+            var key = document.createElement('span');
+            key.className = 'status-key';
+            // Each row still has to say what it is -- a bare "CITY" beside the
+            // AOP and peacetime rows doesn't read as a priority at all. The
+            // rows are narrow, though, so the second word is abbreviated once
+            // there is a zone name in front of it. The label is title-cased on
+            // the way in because the config writes it in caps for the toasts,
+            // and the other keys in this panel are not shouted.
+            key.textContent = list.length > 1
+                ? titleCase(zone.label) + ' Prio'
+                : 'Priority';
+
+            var wrap = document.createElement('span');
+            wrap.className = 'status-val';
+
+            var label = document.createElement('span');
+
+            var sub = document.createElement('span');
+            sub.className = 'status-sub';
+
+            wrap.appendChild(label);
+            wrap.appendChild(sub);
+            row.appendChild(key);
+            row.appendChild(wrap);
+            host.appendChild(row);
+
+            priorityRows[zone.id] = { row: row, label: label, sub: sub, wrap: wrap };
+        });
+    }
+
     function updateState(d) {
-        var mode = d.priorityMode || (d.priority ? 'active' : 'none');
+        // Anything older than the zone list -- or a server mid-restart -- still
+        // gets a row, built from the flat fields that have always been sent.
+        var list = d.priorities && d.priorities.length ? d.priorities : [{
+            id: 'main',
+            label: 'PRIORITY',
+            mode: d.priorityMode || (d.priority ? 'active' : 'none'),
+            holder: d.priorityHolder,
+            cooldown: d.cooldown
+        }];
 
-        // A running priority shows who holds it -- more use than "Active".
-        var label = mode === 'active'
-            ? (d.priorityHolder || 'Active')
-            : PRIORITY_LABEL[mode];
+        buildPriorityRows(list);
 
-        setStatus('priority', 'st-priority-label', label,
-            mode !== 'none', 'st-priority');
+        list.forEach(function (zone) {
+            var row = priorityRows[zone.id];
+            if (!row) return;
 
-        // The clock is set outside setStatus on purpose: it changes every
-        // second, and putting it through the change detection would leave the
-        // row flashing non-stop for the whole cooldown.
-        $('st-priority-sub').textContent =
-            (mode === 'cooldown' && d.cooldown > 0) ? clock(d.cooldown) : '';
+            var mode = zone.mode || 'none';
+
+            // A running priority shows who holds it -- more use than "Active".
+            var label = mode === 'active'
+                ? (zone.holder || 'Active')
+                : PRIORITY_LABEL[mode];
+
+            setStatus('priority:' + zone.id, row.label, label,
+                mode !== 'none', row.wrap);
+
+            // The clock is set outside setStatus on purpose: it changes every
+            // second, and putting it through the change detection would leave
+            // the row flashing non-stop for the whole cooldown.
+            row.sub.textContent =
+                (mode === 'cooldown' && zone.cooldown > 0) ? clock(zone.cooldown) : '';
+        });
 
         setStatus('aop', 'st-aop', d.aop || 'None', !!d.aop);
         setStatus('peacetime', 'st-peacetime',
@@ -536,6 +626,7 @@
         unit: 'mph', alarmVolume: 0.35, clickVolume: 0.5,
         weaponX: 92.2, weaponY: 86.1, weaponScale: 1,
         mapOffX: 0, mapOffY: 0,
+        primaryColour: '#ffffff', accentColour: '#ffffff',
         showPriority: true, showAop: true, showPeacetime: true,
         showPostal: true, showLocation: true, showPods: true,
         showWeapon: true, showLimit: true, limitFlash: false
@@ -550,12 +641,181 @@
                    'showPostal', 'showLimit', 'limitFlash', 'showLocation',
                    'showPods'];
 
+    // ---------- colour ----------
+    //
+    // Kept as hex in settings, because that is what a server would write into
+    // config.lua and what a player recognises when they see it. The controls
+    // work in HSL instead: three sliders only cover the whole space in that
+    // shape, and hue/saturation/brightness is what someone reaching for "make
+    // it amber" is actually thinking in.
+
+    var PRESETS = ['#ffffff', '#ff3b30', '#ff9f0a', '#ffd60a',
+                   '#32d74b', '#64d2ff', '#0a84ff', '#bf5af2'];
+
+    // key: where the hex lives in settings. prefix: the id stem shared by the
+    // three sliders, the chip and the preset strip. cssVar / onVar: the two
+    // custom properties the stylesheet reads for this colour.
+    var COLOURS = [
+        { key: 'primaryColour', prefix: 'primary',
+          cssVar: '--primary-rgb', onVar: '--on-primary' },
+        { key: 'accentColour', prefix: 'accent',
+          cssVar: '--accent-rgb', onVar: '--on-accent' }
+    ];
+
+    var root = document.documentElement;
+
+    function hexToRgb(hex) {
+        var m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+        if (!m) return null;
+        var n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function rgbToHex(rgb) {
+        var out = '#';
+        for (var i = 0; i < 3; i++) {
+            out += ('0' + Math.round(rgb[i]).toString(16)).slice(-2);
+        }
+        return out;
+    }
+
+    function hslToRgb(h, s, l) {
+        h = ((h % 360) + 360) % 360;
+        s /= 100;
+        l /= 100;
+
+        var c = (1 - Math.abs(2 * l - 1)) * s;
+        var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+        var m = l - c / 2;
+
+        var t = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+              : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+
+        return [(t[0] + m) * 255, (t[1] + m) * 255, (t[2] + m) * 255];
+    }
+
+    function rgbToHsl(rgb) {
+        var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+        var max = Math.max(r, g, b), min = Math.min(r, g, b);
+        var d = max - min;
+        var l = (max + min) / 2;
+        var h = 0, s = 0;
+
+        if (d !== 0) {
+            s = d / (1 - Math.abs(2 * l - 1));
+            if (max === r)      h = 60 * (((g - b) / d) % 6);
+            else if (max === g) h = 60 * ((b - r) / d + 2);
+            else                h = 60 * ((r - g) / d + 4);
+        }
+
+        return [((h % 360) + 360) % 360, s * 100, l * 100];
+    }
+
+    // Perceived brightness, the usual 601 weighting. Whatever is drawn *on* a
+    // filled block of this colour -- the speed-limit sign's number, the DONE
+    // button's label -- has to flip to white once the colour goes dark, or it
+    // ends up black on black.
+    function inkOn(rgb) {
+        var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+        return lum > 0.55 ? '#000000' : '#ffffff';
+    }
+
+    function colourOf(c) {
+        return hexToRgb(settings[c.key]) || [255, 255, 255];
+    }
+
+    function applyColours() {
+        COLOURS.forEach(function (c) {
+            var rgb = colourOf(c);
+            // Bare channels, not a finished colour: the stylesheet takes its
+            // own alphas off these for the dim/faint/edge/glow tints.
+            root.style.setProperty(c.cssVar, rgb.join(', '));
+            root.style.setProperty(c.onVar, inkOn(rgb));
+        });
+    }
+
+    function colourSliders(c) {
+        return [$(c.prefix + 'Hue'), $(c.prefix + 'Sat'), $(c.prefix + 'Level')];
+    }
+
+    // Chip and preset ring only. Deliberately does not touch the sliders: a
+    // fully desaturated colour has no hue to convert back, so re-deriving the
+    // slider positions mid-drag would snap HUE to 0 on every input event and
+    // the control would look broken.
+    function paintColour(c) {
+        var hex = rgbToHex(colourOf(c));
+        $(c.prefix + '-chip').style.background = hex;
+
+        var strip = $(c.prefix + '-swatches').children;
+        for (var i = 0; i < strip.length; i++) {
+            strip[i].classList.toggle('on', strip[i].dataset.hex === hex);
+        }
+    }
+
+    function syncColours() {
+        COLOURS.forEach(function (c) {
+            var hsl = rgbToHsl(colourOf(c));
+            var sliders = colourSliders(c);
+            var names = ['Hue', 'Sat', 'Level'];
+
+            for (var i = 0; i < 3; i++) {
+                sliders[i].value = Math.round(hsl[i]);
+                $(c.prefix + names[i] + '-val').textContent = sliders[i].value;
+            }
+
+            paintColour(c);
+        });
+    }
+
+    COLOURS.forEach(function (c) {
+        var strip = $(c.prefix + '-swatches');
+
+        PRESETS.forEach(function (hex) {
+            var swatch = document.createElement('button');
+            swatch.className = 'swatch';
+            swatch.style.background = hex;
+            swatch.dataset.hex = hex;
+
+            swatch.addEventListener('click', function () {
+                settings[c.key] = hex;
+                // A preset is a jump, not a drag, so the sliders do want
+                // moving to wherever it landed.
+                syncColours();
+                applySettings();
+                saveSettings();
+            });
+
+            strip.appendChild(swatch);
+        });
+
+        colourSliders(c).forEach(function (slider, index) {
+            var label = $(c.prefix + ['Hue', 'Sat', 'Level'][index] + '-val');
+
+            slider.addEventListener('input', function () {
+                var s = colourSliders(c);
+                settings[c.key] = rgbToHex(hslToRgb(
+                    parseFloat(s[0].value),
+                    parseFloat(s[1].value),
+                    parseFloat(s[2].value)));
+
+                label.textContent = Math.round(parseFloat(this.value));
+                paintColour(c);
+                applySettings();
+            });
+
+            slider.addEventListener('change', saveSettings);
+        });
+    });
+
     function setOff(node, hide) {
         node.classList.toggle('off', !!hide);
     }
 
     function applyPanelRows() {
-        setOff($('row-priority'), !settings.showPriority);
+        // One switch covers every priority row: a player who has turned the
+        // priority display off doesn't want half of it back because the server
+        // runs two.
+        setOff($('priority-rows'), !settings.showPriority);
         setOff($('row-aop'), !settings.showAop);
         setOff($('row-peacetime'), !settings.showPeacetime);
         setOff($('row-postal'), !settings.showPostal);
@@ -568,6 +828,8 @@
     }
 
     function applySettings() {
+        applyColours();
+
         hud.style.left = settings.x + '%';
         hud.style.top = settings.y + '%';
         hud.style.transform = 'scale(' + settings.scale + ')';
@@ -605,6 +867,7 @@
         });
         $('unit-mph').classList.toggle('active', settings.unit === 'mph');
         $('unit-kmh').classList.toggle('active', settings.unit === 'kmh');
+        syncColours();
     }
 
     function saveSettings() {

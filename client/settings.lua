@@ -10,6 +10,13 @@ local defaults = {
     unit = Config.SpeedUnit,
     alarmVolume = Config.Seatbelt.alarmVolume,
     clickVolume = Config.Seatbelt.clickVolume,
+    -- #rrggbb. The NUI takes these apart into channels itself; Lua only ever
+    -- checks the shape, because the HUD has no reason to reason about colour.
+    -- Guarded because a server that keeps its old config.lua across an update
+    -- has no Config.Colours, and a missing livery shouldn't take the whole
+    -- settings file down with it -- the checks below fill in white.
+    primaryColour = Config.Colours and Config.Colours.primary,
+    accentColour = Config.Colours and Config.Colours.accent,
     -- Weapon pod, same scheme as the dial: the left/top corner as a percentage
     -- of the screen. Defaults put it in the bottom-right corner.
     weaponX = 92.2,
@@ -49,6 +56,22 @@ local function clamp(v, lo, hi)
     return v
 end
 
+-- Anything that isn't a six-digit hex colour is rejected outright rather than
+-- repaired, so a mangled KVP value falls back to the config default instead of
+-- feeding a half-parsed string into the stylesheet. Normalised to a leading
+-- hash and lower case so the panel's preset ring can match on the string.
+local function colour(v)
+    if type(v) ~= 'string' then return nil end
+    local hex = v:match('^#?(%x%x%x%x%x%x)$')
+    if not hex then return nil end
+    return '#' .. hex:lower()
+end
+
+-- A typo in Config.Colours would otherwise become every player's default, so
+-- the defaults get the same check a saved value does.
+defaults.primaryColour = colour(defaults.primaryColour) or '#ffffff'
+defaults.accentColour = colour(defaults.accentColour) or '#ffffff'
+
 local function sanitise(raw)
     local out = {}
     for k, v in pairs(defaults) do out[k] = v end
@@ -64,6 +87,9 @@ local function sanitise(raw)
     out.alarmVolume = clamp(raw.alarmVolume, 0.0, 1.0) or out.alarmVolume
     out.clickVolume = clamp(raw.clickVolume, 0.0, 1.0) or out.clickVolume
     if raw.unit == 'mph' or raw.unit == 'kmh' then out.unit = raw.unit end
+
+    out.primaryColour = colour(raw.primaryColour) or out.primaryColour
+    out.accentColour = colour(raw.accentColour) or out.accentColour
 
     out.mapOffX = clamp(raw.mapOffX, -400.0, 400.0) or out.mapOffX
     out.mapOffY = clamp(raw.mapOffY, -400.0, 400.0) or out.mapOffY

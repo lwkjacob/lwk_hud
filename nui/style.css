@@ -4,12 +4,36 @@
        at 1440p and 4K instead of shrinking into the corner. */
     --u: calc(100vh / 1080);
 
-    --ink: #ffffff;
-    --dim: rgba(255, 255, 255, 0.38);
-    --faint: rgba(255, 255, 255, 0.16);
+    /* Both colours arrive from /hud as bare "r, g, b" channels rather than a
+       finished colour, because every tint below is an alpha off the same three
+       numbers -- and there is no way to take an rgba() of a var that already
+       carries its own alpha. White for both is the stock monochrome look, so a
+       fresh install and an untouched player see exactly what they always have.
+
+       PRIMARY is everything you read: numbers, gauges, text, lit tell-tales.
+       ACCENT is everything that wants your attention: the redline, a low tank,
+       a warning lamp, an active priority, the over-limit sign. Leaving accent
+       white keeps those flashing white the way they did before. */
+    --primary-rgb: 255, 255, 255;
+    --accent-rgb: 255, 255, 255;
+
+    /* Black or white, whichever reads on top of the colour above. Set from JS
+       off the primary's luminance, so a sign or a filled button doesn't end up
+       black-on-black once someone picks a dark primary. */
+    --on-primary: #000000;
+    --on-accent: #000000;
+
+    --ink: rgb(var(--primary-rgb));
+    --dim: rgba(var(--primary-rgb), 0.38);
+    --faint: rgba(var(--primary-rgb), 0.16);
     --panel: rgba(0, 0, 0, 0.72);
-    --edge: rgba(255, 255, 255, 0.22);
-    --glow: 0 0 calc(8 * var(--u)) rgba(255, 255, 255, 0.55);
+    --edge: rgba(var(--primary-rgb), 0.22);
+    --glow: 0 0 calc(8 * var(--u)) rgba(var(--primary-rgb), 0.55);
+
+    --accent: rgb(var(--accent-rgb));
+    --accent-dim: rgba(var(--accent-rgb), 0.38);
+    --accent-faint: rgba(var(--accent-rgb), 0.16);
+    --accent-glow: 0 0 calc(8 * var(--u)) rgba(var(--accent-rgb), 0.55);
 }
 
 * {
@@ -83,7 +107,7 @@ html, body {
 }
 
 .arc.redline {
-    stroke: var(--dim);
+    stroke: var(--accent-dim);
 }
 
 .arc.value {
@@ -96,6 +120,7 @@ html, body {
 }
 
 .gauge.redline .arc.value#rpm-fill {
+    stroke: var(--accent);
     animation: flash 0.16s steps(1, end) infinite;
 }
 
@@ -104,7 +129,10 @@ html, body {
     50%, 100% { opacity: 0.3; }
 }
 
+/* A tank or an engine on its way out is a warning, not a reading, so the arc
+   changes colour as well as blinking. */
 .arc.value.low {
+    stroke: var(--accent);
     animation: fade 0.9s steps(1, end) infinite;
 }
 
@@ -171,9 +199,11 @@ html, body {
     transition: color 60ms linear, text-shadow 60ms linear;
 }
 
+/* Indicators are the one lamp a real dash never leaves white, so they take the
+   accent rather than the ink. */
 .arrow.on {
-    color: var(--ink);
-    text-shadow: var(--glow);
+    color: var(--accent);
+    text-shadow: var(--accent-glow);
 }
 
 .gear {
@@ -194,11 +224,11 @@ html, body {
 .hud.air .horizon { display: block; }
 
 .horizon-face { fill: rgba(0, 0, 0, 0.62); }
-.horizon-ground { fill: rgba(255, 255, 255, 0.2); }
+.horizon-ground { fill: rgba(var(--primary-rgb), 0.2); }
 
 .horizon-line {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.75);
+    stroke: rgba(var(--primary-rgb), 0.75);
     stroke-width: 2;
 }
 
@@ -320,16 +350,18 @@ html, body {
 
 .icon.on {
     color: var(--ink);
-    filter: drop-shadow(0 0 calc(4 * var(--u)) rgba(255, 255, 255, 0.65));
+    filter: drop-shadow(0 0 calc(4 * var(--u)) rgba(var(--primary-rgb), 0.65));
 }
 
+/* A lit lamp reads in the primary; a lamp that is *warning* you -- check
+   engine, gear on the move -- blinks in the accent instead. */
 .icon.warn {
     animation: warn 0.9s steps(1, end) infinite;
 }
 
 @keyframes warn {
-    0%, 49%   { color: var(--ink); }
-    50%, 100% { color: var(--faint); }
+    0%, 49%   { color: var(--accent); }
+    50%, 100% { color: var(--accent-faint); }
 }
 
 /* ============ player hud ============ */
@@ -378,7 +410,7 @@ html, body {
     width: calc(34 * var(--u));
     padding: calc(3 * var(--u)) 0 calc(4 * var(--u));
     background: var(--ink);
-    color: #000;
+    color: var(--on-primary);
     border: calc(2 * var(--u)) solid #000;
     border-radius: calc(3 * var(--u));
     transition: opacity 160ms ease;
@@ -401,21 +433,21 @@ html, body {
 }
 
 /* Over the limit the sign inverts, which is far harder to miss in peripheral
-   vision than a colour change would be -- and there are no colours to change.
-   Off unless FLASH WHEN OVER is switched on in /hud. */
+   vision than a colour change alone -- so it keeps inverting, and does it in
+   the accent. Off unless FLASH WHEN OVER is switched on in /hud. */
 .limit.over {
     animation: limit-over 0.7s steps(1, end) infinite;
 }
 
 @keyframes limit-over {
-    0%, 49% { background: var(--ink); color: #000; }
-    50%, 100% { background: #000; color: var(--ink); }
+    0%, 49% { background: var(--accent); color: var(--on-accent); }
+    50%, 100% { background: #000; color: var(--accent); }
 }
 
 /* While /hud is open the frame is what you're aiming at, so make it obvious. */
 .map-frame.adjust {
     outline: 1px dashed var(--ink);
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(var(--primary-rgb), 0.06);
 }
 
 .location {
@@ -553,6 +585,21 @@ html, body {
     gap: calc(5 * var(--u));
 }
 
+/* The priority rows are built from the server's zone list, so they need a
+   wrapper to be built into -- and it has to lay its children out exactly as
+   the panel would have, or a dual-priority server's two rows would sit tighter
+   than the AOP and peacetime rows below them. Empty before the first state
+   message arrives, and there is no row there to leave a gap for. */
+#priority-rows {
+    display: flex;
+    flex-direction: column;
+    gap: calc(5 * var(--u));
+}
+
+#priority-rows:empty {
+    display: none;
+}
+
 .status-row {
     display: flex;
     align-items: center;
@@ -578,11 +625,12 @@ html, body {
     text-overflow: ellipsis;
 }
 
-/* Anything live reads white with a glow; idle stays dim, so the panel is
-   scannable at a glance without leaving the monochrome palette. */
+/* Anything live reads in the accent with a glow; idle stays dim, so the panel
+   is scannable at a glance -- and on the stock white-on-white palette that is
+   the same bright-against-dim it always was. */
 .status-val.active {
-    color: var(--ink);
-    text-shadow: var(--glow);
+    color: var(--accent);
+    text-shadow: var(--accent-glow);
 }
 
 /* The distance is context for the postal, not a value of its own. */
@@ -607,8 +655,8 @@ html, body {
 }
 
 @keyframes row-flash {
-    0%   { border-color: var(--ink); background: rgba(255, 255, 255, 0.22); }
-    35%  { border-color: var(--ink); background: rgba(255, 255, 255, 0.10); }
+    0%   { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); }
+    35%  { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.10); }
     100% { border-color: var(--edge); background: var(--panel); }
 }
 
@@ -644,7 +692,7 @@ html, body {
     padding: calc(9 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u));
     background: var(--panel);
     border: 1px solid var(--edge);
-    border-left: calc(3 * var(--u)) solid var(--ink);
+    border-left: calc(3 * var(--u)) solid var(--accent);
     overflow: hidden;
     animation: toast-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -674,7 +722,7 @@ html, body {
     bottom: 0;
     height: calc(2 * var(--u));
     width: 100%;
-    background: var(--ink);
+    background: var(--accent);
     transform-origin: left center;
     animation: toast-life linear forwards;
 }
@@ -738,6 +786,7 @@ html, body {
 }
 
 .pod-value.low {
+    stroke: var(--accent);
     animation: fade 0.9s steps(1, end) infinite;
 }
 
@@ -927,8 +976,14 @@ html, body {
     margin-bottom: calc(10 * var(--u));
 }
 
+/* Wide enough for the longest label in a slider row (SATURATION, BRIGHTNESS)
+   at this size and letter-spacing, and pinned with flex:none so it can neither
+   stretch nor be squeezed. Sized to content instead, a long label would push
+   the slider right and leave its thumb sitting on top of the text -- and every
+   row would start its track at a different place. */
 .key {
-    width: calc(58 * var(--u));
+    width: calc(80 * var(--u));
+    flex: none;
     font-size: calc(9 * var(--u));
     letter-spacing: 0.18em;
     color: var(--dim);
@@ -936,14 +991,22 @@ html, body {
 
 .val {
     width: calc(38 * var(--u));
+    flex: none;
     text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--dim);
     font-size: calc(10 * var(--u));
 }
 
+/* min-width because a range defaults to an intrinsic one that outweighs
+   flex:1 -- without it a row can push itself wider than the panel, which the
+   panel then clips (overflow-y:auto forces the horizontal axis to match).
+   The inline margin is the thumb's overhang: it is centred on the track ends,
+   so at 0 and at max half of it sits outside the track. */
 input[type="range"] {
     flex: 1;
+    min-width: 0;
+    margin: 0 calc(6 * var(--u));
     -webkit-appearance: none;
     height: calc(2 * var(--u));
     background: var(--faint);
@@ -1001,7 +1064,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 .sw.on {
     border-color: var(--edge);
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(var(--primary-rgb), 0.12);
 }
 
 .sw.on::after {
@@ -1027,7 +1090,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 .seg-toggle button.active {
     background: var(--ink);
-    color: #000;
+    color: var(--on-primary);
 }
 
 .panel-foot {
@@ -1058,8 +1121,50 @@ input[type="range"]::-webkit-slider-thumb {
 
 .panel-foot button.primary {
     background: var(--ink);
-    color: #000;
+    color: var(--on-primary);
     border-color: var(--ink);
+}
+
+/* ---------- colour pickers ---------- */
+
+/* A preset strip and three sliders, rather than <input type="color">: CEF only
+   opens a colour dialog if the host application implements the handler for it,
+   and FiveM's NUI does not -- clicking one does nothing at all. Sliders are
+   also what the rest of this panel is already made of. */
+/* Same inline margin as a range, so the preset strip lines up with the tracks
+   of the three sliders stacked under it rather than sitting 6u proud of them. */
+.swatches {
+    flex: 1;
+    min-width: 0;
+    margin: 0 calc(6 * var(--u));
+    display: flex;
+    gap: calc(4 * var(--u));
+}
+
+.swatch {
+    flex: 1;
+    height: calc(15 * var(--u));
+    padding: 0;
+    border: 1px solid var(--faint);
+    border-radius: calc(2 * var(--u));
+    cursor: pointer;
+}
+
+/* The ring sits outside the swatch so it reads against a preset of any colour,
+   including one that matches the border it would otherwise recolour. */
+.swatch.on {
+    box-shadow: 0 0 0 calc(2 * var(--u)) var(--panel),
+                0 0 0 calc(3 * var(--u)) var(--ink);
+}
+
+/* Live result of the three sliders, in the slot the numeric readout uses on
+   every other row -- so the column still lines up. */
+.chip {
+    flex: none;
+    width: calc(38 * var(--u));
+    height: calc(15 * var(--u));
+    border: 1px solid var(--edge);
+    border-radius: calc(2 * var(--u));
 }
 
 #audio-note {
